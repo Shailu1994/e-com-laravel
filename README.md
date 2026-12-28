@@ -1,6 +1,6 @@
 # ecom-laravel
 
-Laravel 13 / PHP 8.3 shop API plus a small authenticated group chat (Blade + Alpine, Laravel Reverb).
+Laravel 13 / PHP 8.6 shop API plus a small authenticated group chat (Blade + Alpine, Laravel Reverb).
 
 Fortify already provides login, registration, email verification, and 2FA. Chat routes sit behind `auth` and `verified`.
 
