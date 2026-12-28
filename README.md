@@ -19,6 +19,16 @@ npm run build
 
 Or: `composer run setup`.
 
+## Production Docker image
+
+Build the PHP 8.6-FPM image and its production Composer dependencies and frontend assets:
+
+```bash
+docker build -t ecom-laravel:production .
+```
+
+The [Dockerfile](./Dockerfile) serves FastCGI on port `9000`, not HTTP; put it behind Nginx or another FastCGI-capable web server and keep that port on a private network. Provide `APP_KEY` and database, cache, queue, and Reverb settings through the deployment platform, not the image. Run `php artisan migrate --force` as a release step, and run queue workers and Reverb as separate processes using the same image. Configure the HTTP proxy upload limit to at least `12M` for chat attachments.
+
 ## Continuous integration
 
 GitHub Actions runs dedicated workflows on pushes to `main` and pull requests:
