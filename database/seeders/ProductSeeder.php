@@ -18,7 +18,7 @@ class ProductSeeder extends Seeder
      */
     public function run(): void
     {
-        $path = storage_path('app/data/products.json');
+        $path = database_path('data/products.json');
 
         if (! is_file($path) || ! is_readable($path)) {
             throw new RuntimeException("Products data is missing or unreadable at [{$path}].");
