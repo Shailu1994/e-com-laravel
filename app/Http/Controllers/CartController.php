@@ -29,7 +29,7 @@ class CartController extends Controller
             'cart' => $cart,
             'shipping' => $shipping,
             'shippingName' => $carts->shippingName(),
-            'total' => new Money($cart->subtotal())->add($shipping),
+            'total' => (new Money($cart->subtotal()))->add($shipping),
         ]);
     }
 

@@ -27,7 +27,7 @@ class CheckoutController extends Controller
         return view('shop.checkout', [
             'cart' => $cart,
             'shipping' => $shipping,
-            'total' => new Money($cart->subtotal())->add($shipping),
+            'total' => (new Money($cart->subtotal()))->add($shipping),
         ]);
     }
 

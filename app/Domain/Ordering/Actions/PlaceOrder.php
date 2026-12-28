@@ -102,7 +102,7 @@ final class PlaceOrder
 
     private function takeStock(Order $order, Product $product, CartItem $item): void
     {
-        $line = new Money($product->price)->multiply($item->quantity);
+        $line = (new Money($product->price))->multiply($item->quantity);
 
         OrderItem::query()->create([
             'order_id' => $order->id,
