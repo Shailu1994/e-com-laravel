@@ -1,97 +1,70 @@
 # syntax=docker/dockerfile:1
 
-FROM php:8.6-fpm AS php-base
-
+# PHP runtime and extensions
+FROM php:8.6-apache AS php-base
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         $PHPIZE_DEPS \
-        libcurl4-openssl-dev \
         libicu-dev \
         libonig-dev \
-        libsqlite3-dev \
-        libxml2-dev \
         libzip-dev \
     && docker-php-ext-install -j"$(nproc)" \
-        bcmath \
-        curl \
-        dom \
-        intl \
-        mbstring \
-        opcache \
-        pcntl \
-        pdo_mysql \
-        pdo_sqlite \
-        posix \
-        sockets \
-        zip \
+        bcmath intl mbstring pcntl pdo_mysql posix sockets zip \
     && apt-get purge -y --auto-remove $PHPIZE_DEPS \
     && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /var/www/html
 
+# Install PHP dependencies separately for dependency-layer caching
+FROM php-base AS vendor
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress \
+        --no-scripts --no-autoloader --prefer-dist
+COPY . .
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions \
+        storage/framework/views storage/logs bootstrap/cache \
+    && composer dump-autoload --no-dev --optimize --no-scripts \
+    && php artisan package:discover --ansi \
+    && composer check-platform-reqs --no-dev
+
+# Build frontend assets in a separate Node stage
+FROM node:22-bookworm-slim AS assets
+WORKDIR /var/www/html
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+COPY --from=vendor /var/www/html/vendor ./vendor
+RUN cp .env.example .env && npm run build
+
+# Minimal production runtime
+FROM php-base AS production
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr
 
-FROM php-base AS vendor
-
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
-
-COPY composer.json composer.lock ./
-
-RUN composer install \
-    --no-dev \
-    --no-interaction \
-    --no-progress \
-    --no-scripts \
-    --no-autoloader \
-    --prefer-dist
-
-RUN composer check-platform-reqs --no-dev
-
-COPY . .
-
-RUN composer dump-autoload \
-        --no-dev \
-        --no-interaction \
-        --optimize \
-        --classmap-authoritative \
-        --no-scripts \
-    && php artisan package:discover --ansi
-
-FROM node:22-bookworm-slim AS assets
-
-WORKDIR /var/www/html
-
-COPY package.json package-lock.json ./
-
-RUN npm ci --no-audit --no-fund
-
-COPY . .
-
-RUN cp .env.example .env \
-    && npm run build
-
-FROM php-base AS production
-
-COPY --from=vendor /var/www/html /var/www/html
-COPY --from=assets /var/www/html/public/build /var/www/html/public/build
+COPY <<'EOF' /etc/apache2/sites-available/000-default.conf
+<VirtualHost *:80>
+    ServerName localhost
+    DocumentRoot /var/www/html/public
+    <Directory /var/www/html/public>
+        AllowOverride All
+        Require all granted
+    </Directory>
+    ErrorLog /dev/stderr
+    CustomLog /dev/stdout combined
+</VirtualHost>
+EOF
 
 COPY docker/php/production.ini /usr/local/etc/php/conf.d/zz-production.ini
-COPY docker/php-fpm/www.conf /usr/local/etc/php-fpm.d/www.conf
+RUN a2enmod rewrite \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
-RUN mkdir -p \
-        storage/app/private \
-        storage/framework/cache/data \
-        storage/framework/sessions \
-        storage/framework/views \
-        storage/logs \
-        bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache \
-    && chmod -R u+rwX,g+rwX storage bootstrap/cache
+COPY --from=vendor /var/www/html .
+COPY --from=assets /var/www/html/public/build ./public/build
+RUN mkdir -p storage/app/private storage/app/public \
+        storage/framework/cache/data storage/framework/sessions \
+        storage/framework/views storage/logs bootstrap/cache /var/lib/laravel \
+    && chown -R www-data:www-data storage bootstrap/cache /var/lib/laravel \
+    && php artisan storage:link
 
-USER www-data
-
-EXPOSE 9000 8080
-
-CMD ["php-fpm"]
+EXPOSE 80
