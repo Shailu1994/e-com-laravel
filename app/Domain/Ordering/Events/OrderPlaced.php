@@ -12,7 +12,10 @@ use Illuminate\Queue\SerializesModels;
  */
 final class OrderPlaced implements ShouldDispatchAfterCommit
 {
-    use Dispatchable, SerializesModels;
+    use Dispatchable;
+    use SerializesModels;
 
-    public function __construct(public Order $order) {}
+    public function __construct(public Order $order)
+    {
+    }
 }

@@ -27,7 +27,7 @@ class AdminProductController extends Controller
         $this->authorize('create', Product::class);
 
         return view('admin.products.form', [
-            'product' => new Product,
+            'product' => new Product(),
             'categories' => Category::query()->orderBy('name')->pluck('name'),
         ]);
     }

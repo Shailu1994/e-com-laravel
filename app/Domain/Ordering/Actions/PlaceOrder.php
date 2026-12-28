@@ -25,7 +25,9 @@ use Illuminate\Support\Str;
  */
 final class PlaceOrder
 {
-    public function __construct(private readonly ShippingMethod $shipping) {}
+    public function __construct(private readonly ShippingMethod $shipping)
+    {
+    }
 
     public function handle(User $customer): Order
     {

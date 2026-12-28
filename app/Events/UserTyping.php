@@ -12,7 +12,9 @@ class UserTyping implements ShouldBroadcastNow
 {
     use InteractsWithSockets;
 
-    public function __construct(public Chat $chat, public User $user) {}
+    public function __construct(public Chat $chat, public User $user)
+    {
+    }
 
     /**
      * @return array<int, PrivateChannel>

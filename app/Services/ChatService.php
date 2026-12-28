@@ -18,7 +18,9 @@ use Illuminate\Validation\ValidationException;
 
 class ChatService
 {
-    public function __construct(private ChatCache $cache) {}
+    public function __construct(private ChatCache $cache)
+    {
+    }
 
     /**
      * @return list<array<string, mixed>>

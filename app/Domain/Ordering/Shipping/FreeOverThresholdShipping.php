@@ -12,7 +12,8 @@ final class FreeOverThresholdShipping implements ShippingMethod
     public function __construct(
         private readonly ShippingMethod $inner,
         private readonly int $threshold = 50000,
-    ) {}
+    ) {
+    }
 
     public function name(): string
     {

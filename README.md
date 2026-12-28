@@ -19,6 +19,17 @@ npm run build
 
 Or: `composer run setup`.
 
+## Continuous integration
+
+GitHub Actions runs dedicated workflows on pushes to `main` and pull requests:
+
+- `setup.yml` validates Composer, PHP, Laravel migrations, Node dependencies, and the frontend build.
+- `syntax.yml` checks project PHP files and compiles/lints Blade templates.
+- `tests.yml` runs the full PHPUnit suite.
+- `psr12.yml` checks PHP formatting with Laravel Pint's PSR-12 preset.
+
+The workflows use PHP 8.6; the setup workflow also uses Node.js 22.
+
 ## Required `.env` variables
 
 Do not commit real secrets. Use `.env` locally and keep placeholders in `.env.example`.

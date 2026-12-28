@@ -13,7 +13,8 @@ class MessagesRead implements ShouldBroadcastNow
         public Chat $chat,
         public User $user,
         public ?int $lastReadMessageId,
-    ) {}
+    ) {
+    }
 
     /**
      * @return array<int, PrivateChannel>

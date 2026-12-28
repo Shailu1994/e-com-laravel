@@ -6,7 +6,9 @@ use App\Domain\Shared\Money;
 
 final class FlatRateShipping implements ShippingMethod
 {
-    public function __construct(private readonly int $rate = 99) {}
+    public function __construct(private readonly int $rate = 99)
+    {
+    }
 
     public function name(): string
     {

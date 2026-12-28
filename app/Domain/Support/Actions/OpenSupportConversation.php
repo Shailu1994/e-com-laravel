@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class OpenSupportConversation
 {
-    public function __construct(private readonly ChatCache $cache) {}
+    public function __construct(private readonly ChatCache $cache)
+    {
+    }
 
     public function handle(User $customer): Chat
     {

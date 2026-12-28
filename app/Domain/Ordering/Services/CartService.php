@@ -11,7 +11,9 @@ use App\Models\User;
 
 final class CartService
 {
-    public function __construct(private readonly ShippingMethod $shipping) {}
+    public function __construct(private readonly ShippingMethod $shipping)
+    {
+    }
 
     public function forUser(User $user): Cart
     {
