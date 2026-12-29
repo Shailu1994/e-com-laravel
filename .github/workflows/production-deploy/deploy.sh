@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-trap 'echo "Failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+trap 'status=$?; printf "Deployment failed at line %s (exit %s).\n" "$LINENO" "$status" >&2; exit "$status"' ERR
 : "${EC2_HOST:?EC2_HOST secret is required}"
 : "${EC2_SSH_KEY:?EC2_SSH_KEY secret is required}"
 : "${EC2_KNOWN_HOSTS:?EC2_KNOWN_HOSTS secret is required}"
@@ -13,16 +13,46 @@ printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
 ssh -i ~/.ssh/key -o BatchMode=yes "ubuntu@${EC2_HOST}" "IMAGE='${IMAGE_TAG}' bash -s" <<'EOF'
 set -eu
-docker network inspect appnet >/dev/null
-test -r /home/ubuntu/app.env
 
-if docker inspect laravel-app-previous >/dev/null 2>&1; then
+docker_use_sudo=0
+if ! command docker info >/dev/null 2>&1; then
+  if sudo -n docker info >/dev/null 2>&1; then
+    docker_use_sudo=1
+  else
+    echo "Cannot access Docker. Confirm the daemon is running and grant ubuntu Docker-group access or passwordless sudo for docker." >&2
+    exit 1
+  fi
+fi
+
+docker_cmd() {
+  if [ "$docker_use_sudo" -eq 1 ]; then
+    sudo -n docker "$@"
+  else
+    command docker "$@"
+  fi
+}
+
+if ! docker_cmd network inspect appnet >/dev/null 2>&1; then
+  echo "Docker network appnet is missing or unavailable." >&2
+  exit 1
+fi
+
+if [ ! -r /home/ubuntu/app.env ]; then
+  if sudo -n docker info >/dev/null 2>&1; then
+    docker_use_sudo=1
+  else
+    echo "ubuntu cannot read /home/ubuntu/app.env; grant read access or allow passwordless sudo for docker." >&2
+    exit 1
+  fi
+fi
+
+if docker_cmd inspect laravel-app-previous >/dev/null 2>&1; then
   echo "Found a previous rollback container; resolve it before deploying." >&2
   exit 1
 fi
 
-docker pull "$IMAGE"
-docker run --rm --user www-data --network appnet \
+docker_cmd pull "$IMAGE"
+docker_cmd run --rm --user www-data --network appnet \
   --env-file /home/ubuntu/app.env \
   -v appdata:/var/www/html/storage/app \
   "$IMAGE" php artisan migrate --force
@@ -36,34 +66,34 @@ rollback() {
   trap - EXIT
   if [ "$deployed" -eq 0 ]; then
     if [ "$new_container" -eq 1 ]; then
-      docker rm -f laravel-app >/dev/null 2>&1 || true
+      docker_cmd rm -f laravel-app >/dev/null 2>&1 || true
     fi
     if [ "$previous" -eq 1 ]; then
-      docker rename laravel-app-previous laravel-app
-      docker start laravel-app
+      docker_cmd rename laravel-app-previous laravel-app
+      docker_cmd start laravel-app
     elif [ "$old_stopped" -eq 1 ]; then
-      docker start laravel-app
+      docker_cmd start laravel-app
     fi
   fi
   exit "$status"
 }
 trap rollback EXIT
 
-if docker inspect laravel-app >/dev/null 2>&1; then
-  docker stop laravel-app
+if docker_cmd inspect laravel-app >/dev/null 2>&1; then
+  docker_cmd stop laravel-app
   old_stopped=1
-  docker rename laravel-app laravel-app-previous
+  docker_cmd rename laravel-app laravel-app-previous
   previous=1
 fi
 
 new_container=1
-docker run -d --name laravel-app --network appnet --restart unless-stopped \
+docker_cmd run -d --name laravel-app --network appnet --restart unless-stopped \
   -p 80:80 --env-file /home/ubuntu/app.env \
   -v appdata:/var/www/html/storage/app "$IMAGE"
 
 healthy=0
 for attempt in $(seq 1 30); do
-  if docker exec laravel-app php -r '$headers = @get_headers("http://127.0.0.1/up"); exit($headers !== false && str_contains($headers[0], "200") ? 0 : 1);'; then
+  if docker_cmd exec laravel-app php -r '$headers = @get_headers("http://127.0.0.1/up"); exit($headers !== false && str_contains($headers[0], "200") ? 0 : 1);'; then
     healthy=1
     break
   fi
@@ -71,13 +101,13 @@ for attempt in $(seq 1 30); do
 done
 
 if [ "$healthy" -ne 1 ]; then
-  docker logs laravel-app
+  docker_cmd logs laravel-app
   echo "New container failed its /up health check." >&2
   exit 1
 fi
 
 deployed=1
 if [ "$previous" -eq 1 ]; then
-  docker rm -f laravel-app-previous
+  docker_cmd rm -f laravel-app-previous
 fi
 EOF
