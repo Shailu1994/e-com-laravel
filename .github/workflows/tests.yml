@@ -56,6 +56,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Preflight production host
+        run: bash .github/workflows/production-deploy/deploy.sh preflight
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          IMAGE_TAG: ${{ env.IMAGE }}:${{ github.sha }}
+
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 

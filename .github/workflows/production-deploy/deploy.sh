@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 trap 'status=$?; printf "Deployment failed at line %s (exit %s).\n" "$LINENO" "$status" >&2; exit "$status"' ERR
+mode="${1:-deploy}"
+case "$mode" in
+  preflight|deploy) ;;
+  *) echo "Usage: $0 [preflight|deploy]" >&2; exit 2 ;;
+esac
+
 : "${EC2_HOST:?EC2_HOST secret is required}"
 : "${EC2_SSH_KEY:?EC2_SSH_KEY secret is required}"
 : "${EC2_KNOWN_HOSTS:?EC2_KNOWN_HOSTS secret is required}"
@@ -11,8 +17,19 @@ printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/key
 chmod 600 ~/.ssh/key
 printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-ssh -i ~/.ssh/key -o BatchMode=yes "ubuntu@${EC2_HOST}" "IMAGE='${IMAGE_TAG}' bash -s" <<'EOF'
+ssh -i ~/.ssh/key -o BatchMode=yes -o ConnectTimeout=20 \
+  "ubuntu@${EC2_HOST}" "IMAGE='${IMAGE_TAG}' MODE='${mode}' bash -s" <<'EOF'
 set -eu
+
+if [ ! -f /home/ubuntu/app.env ]; then
+  echo "Required file /home/ubuntu/app.env is missing on EC2." >&2
+  exit 1
+fi
+
+if [ ! -r /home/ubuntu/app.env ]; then
+  echo "ubuntu cannot read /home/ubuntu/app.env; grant the deploy user read access." >&2
+  exit 1
+fi
 
 docker_use_sudo=0
 if ! command docker info >/dev/null 2>&1; then
@@ -37,18 +54,14 @@ if ! docker_cmd network inspect appnet >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ ! -r /home/ubuntu/app.env ]; then
-  if sudo -n docker info >/dev/null 2>&1; then
-    docker_use_sudo=1
-  else
-    echo "ubuntu cannot read /home/ubuntu/app.env; grant read access or allow passwordless sudo for docker." >&2
-    exit 1
-  fi
-fi
-
 if docker_cmd inspect laravel-app-previous >/dev/null 2>&1; then
   echo "Found a previous rollback container; resolve it before deploying." >&2
   exit 1
+fi
+
+if [ "$MODE" = preflight ]; then
+  echo "Production host preflight passed."
+  exit 0
 fi
 
 docker_cmd pull "$IMAGE"
