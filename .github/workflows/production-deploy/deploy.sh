@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-
+trap 'echo "Failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 : "${EC2_HOST:?EC2_HOST secret is required}"
 : "${EC2_SSH_KEY:?EC2_SSH_KEY secret is required}"
 : "${EC2_KNOWN_HOSTS:?EC2_KNOWN_HOSTS secret is required}"
