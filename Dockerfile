@@ -56,7 +56,9 @@ COPY <<'EOF' /etc/apache2/sites-available/000-default.conf
 EOF
 
 COPY docker/php/production.ini /usr/local/etc/php/conf.d/zz-production.ini
-RUN a2enmod rewrite \
+RUN printf 'ServerName localhost\\n' > /etc/apache2/conf-available/servername.conf \
+    && a2enconf servername \
+    && a2enmod rewrite \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 COPY --from=vendor /var/www/html .
