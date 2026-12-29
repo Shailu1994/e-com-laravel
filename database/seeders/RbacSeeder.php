@@ -57,9 +57,7 @@ class RbacSeeder extends Seeder
                 $matrix[$roleName->value],
             );
 
-            if ($role->wasRecentlyCreated) {
-                $role->permissions()->sync($ids);
-            }
+            $role->permissions()->sync($ids);
         }
     }
 }
