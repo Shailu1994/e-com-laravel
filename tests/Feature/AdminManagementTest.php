@@ -132,6 +132,8 @@ class AdminManagementTest extends TestCase
             'permissions' => [PermissionName::CatalogView->value, PermissionName::SupportOpen->value],
         ])->assertRedirect();
 
+        $this->seed(RbacSeeder::class);
+
         $this->assertEqualsCanonicalizing(
             [PermissionName::CatalogView, PermissionName::SupportOpen],
             $customerRole->fresh()->permissions->pluck('name')->all(),
