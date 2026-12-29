@@ -72,7 +72,7 @@ docker_cmd run --rm --user www-data --network appnet \
 docker_cmd run --rm --user www-data --network appnet \
   --env-file /home/ubuntu/app.env \
   -v appdata:/var/www/html/storage/app \
-  "$IMAGE" php artisan db:seed --class='Database\Seeders\RbacSeeder' --force
+  "$IMAGE" php artisan db:seed --force
 
 previous=0
 old_stopped=0
