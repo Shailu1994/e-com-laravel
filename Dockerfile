@@ -38,6 +38,8 @@ RUN cp .env.example .env && npm run build
 
 # Minimal production runtime
 FROM php-base AS production
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/certs/rds.pem
+
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr
